@@ -112,11 +112,11 @@ def load_noc(root: Path | None = None) -> pd.DataFrame:
 
 # ---- predictions ---------------------------------------------------------------------
 
-def write_predictions(object_ids, labels, path: str | Path) -> Path:
+def write_predictions(object_ids, labels, confidences, path: str | Path) -> Path:
     """Write a predictions CSV (object_id,label) for scripts/evaluate.py or the leaderboard."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    out = pd.DataFrame({"object_id": list(object_ids), "label": list(labels)})
+    out = pd.DataFrame({"object_id": list(object_ids), "label": list(labels), "confidence": list(confidences)})
     if out["object_id"].duplicated().any():
         raise ValueError("object_ids must be unique")
     out.to_csv(path, index=False)

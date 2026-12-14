@@ -73,6 +73,7 @@ def main() -> None:
     (args.out_dir / "metrics.json").write_text(json.dumps({**metrics, **{k: str(v) for k, v in vars(args).items()}},
                                                           indent=2))
     out = write_predictions(test["object_id"], model.predict(test[FEATURES].to_numpy(np.float32)),
+                            model.predict_proba(test[FEATURES].to_numpy(np.float32)).max(1),
                             args.out_dir / "predictions_uvp6net_test.csv")
     print(f"Wrote {out}")
 
@@ -82,6 +83,7 @@ def main() -> None:
         print("NOC test set not downloaded yet (python scripts/download_noc_uvp6.py); skipping it.")
     else:
         out = write_predictions(noc["object_id"], model.predict(noc[FEATURES].to_numpy(np.float32)),
+                                model.predict_proba(noc[FEATURES].to_numpy(np.float32)).max(1),
                                 args.out_dir / "predictions_noc.csv")
         print(f"Wrote {out}  <- upload this to the leaderboard")
 

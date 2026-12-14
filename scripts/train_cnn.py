@@ -170,7 +170,7 @@ def main() -> None:
     for name, df in sets.items():
         proba = predict_proba(model, df["path"].tolist(), args.img_size, device, args.batch_size, args.workers)
         np.save(args.out_dir / f"proba_{name}.npy", proba.astype(np.float16))
-        out = write_predictions(df["object_id"], np.array(classes)[proba.argmax(1)],
+        out = write_predictions(df["object_id"], np.array(classes)[proba.argmax(1)], np.max(proba, 1),
                                 args.out_dir / f"predictions_{name}.csv")
         print(f"Wrote {out}" + ("  <- upload this to the leaderboard" if name == "noc" else ""))
 

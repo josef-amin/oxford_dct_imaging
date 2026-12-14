@@ -51,7 +51,7 @@ def main() -> None:
 
     suffix = f"_unk{args.unknown_threshold:g}" if args.unknown_threshold > 0 else ""
     out = args.out or args.checkpoint.parent / f"predictions_{args.on.replace('-', '_')}{suffix}.csv"
-    print(f"Wrote {write_predictions(df['object_id'], labels, out)}")
+    print(f"Wrote {write_predictions(df['object_id'], labels, proba.max(1), out)}")
 
 
 if __name__ == "__main__":
