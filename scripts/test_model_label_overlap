@@ -1,0 +1,98 @@
+
+from zipfile import Path
+
+import numpy as np
+import pandas as pd
+from evaluate import clean_predictions, evaluate, load_classes, load_truth, read_predictions
+
+output_dir = Path("outputs/comparisontest")
+output_dir.mkdir(parents=True, exist_ok=True)
+
+model_folders = {
+    "cnn": "outputs/test_confidence_column1412",
+    "rf": "outputs/rf",
+}
+
+# Load the true labels for the test split. These are the labels to compare against.
+df3 = load_truth("uvp6net-test", 1, Path("data/uvp6net"))
+df3 = df3.rename(columns={"label": "true_label"})
+truth = df3.rename(columns={"true_label": "label"})
+classes = load_classes()
+
+# Score each model folder against the same test labels.
+prediction_files = {}
+prediction_frames = {}
+model_results = {}
+
+for model_name, folder in model_folders.items():
+    prediction_file = Path(folder) / "predictions_uvp6net_test.csv"
+    prediction_files[model_name] = prediction_file
+    prediction_frames[model_name] = pd.read_csv(prediction_file, dtype={"object_id": str})
+
+    predictions = clean_predictions(read_predictions(prediction_file), 1, classes)
+    model_results[model_name] = evaluate(truth, predictions, 1, classes)
+
+# Compare the first two folders row by row to inspect where those models agree.
+# Add more folders to the list above for the metrics report; this table uses the first two.
+model_names = list(model_folders)
+first_name = model_names[0]
+second_name = model_names[1]
+df1 = prediction_frames[first_name]
+df2 = prediction_frames[second_name]
+
+
+
+dfcombo = pd.DataFrame({
+    "object_id": [],
+    "true_label": [],
+    f"{first_name}_label": [],
+    f"{second_name}_label": [],
+    f"{first_name}_max_confidence": [],
+    f"{second_name}_max_confidence": [],
+})
+
+for i in range(len(df1)):
+    if df1["object_id"][i] == df2["object_id"][i]:
+        object_id = df1["object_id"][i]
+        true_label = df3[df3["object_id"] == object_id]["true_label"].values[0]
+        first_label = df1["label"][i]
+        second_label = df2["label"][i]
+        first_confidence = df1["confidence"][i]
+        second_confidence = df2["confidence"][i]
+
+        dfcombo = pd.concat([dfcombo, pd.DataFrame({
+            "object_id": [object_id],
+            "true_label": [true_label],
+            f"{first_name}_label": [first_label],
+            f"{second_name}_label": [second_label],
+            f"{first_name}_max_confidence": [first_confidence],
+            f"{second_name}_max_confidence": [second_confidence],
+        })], ignore_index=True)
+
+dfcombo.to_csv(output_dir / "model_complements.csv", index=False)
+
+df = pd.read_csv("outputs/comparisontest/model_complements.csv")
+
+rf_correct = df["rf_label"] == df["true_label"]
+cnn_correct = df["cnn_label"] == df["true_label"]
+
+df["outcome"] = np.select(
+    [
+        rf_correct & cnn_correct,
+        rf_correct & ~cnn_correct,
+        ~rf_correct & cnn_correct
+    ],
+    [
+        "Both correct",
+        "RF only correct",
+        "CNN only correct"
+    ],
+    default="Both incorrect"
+)
+
+summary = df["outcome"].value_counts()
+
+print("\n number comparison")
+print(summary)
+print("\n percentage comparison")
+print(summary / len(df) * 100)
