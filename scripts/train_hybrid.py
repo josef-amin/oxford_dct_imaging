@@ -10,10 +10,25 @@
     #when one is under the threshold, then call on train_features and find that confidence level 
     #choose the better one and inseert that label into the dataframe 
 
+import subprocess
+
 import pandas as pd
 
-cnn_pred_uvp6net_csv_filename = "outputs/test_confidence_column1412/predictions_uvp6net_test.csv"
-features_pred_uvp6net_csv_filename = "outputs/rf/predictions_uvp6net_test.csv"
+cnn_pred_uvp6net_csv_folder = "outputs/test_confidence_column1412"
+features_pred_uvp6net_csv_folder = "outputs/rf"
+
+
+subprocess.run(
+    ["python3", "scripts/train_cnn.py", "--epochs", "10", "--out-dir", cnn_pred_uvp6net_csv_folder],
+    check=True,
+)
+subprocess.run(
+    ["python3", "scripts/train_features.py", "--out-dir", features_pred_uvp6net_csv_folder],
+    check=True,
+)
+
+cnn_pred_uvp6net_csv_filename = cnn_pred_uvp6net_csv_folder + "/predictions_uvp6net_test.csv"
+features_pred_uvp6net_csv_filename = features_pred_uvp6net_csv_folder + "/predictions_uvp6net_test.csv"
 
 df1 = pd.read_csv(cnn_pred_uvp6net_csv_filename)
 df2 = pd.read_csv(features_pred_uvp6net_csv_filename)
