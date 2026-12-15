@@ -1,0 +1,59 @@
+name: Plankton HPC CI
+
+on:
+  push:
+    branches:
+      - main
+      - "LB*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shell-checks:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Slurm script syntax
+        shell: bash
+        run: |
+          while IFS= read -r -d '' script; do
+            echo "Checking $script"
+            bash -n "$script" || exit 1
+          done < <(find HPC_SH_TEST -type f -name "*.sh" -print0)
+
+      - name: Check Linux line endings
+        run: |
+          if grep -rIl $'\r' --include="*.sh" HPC_SH_TEST; then
+            echo "ERROR: Windows line endings detected"
+            exit 1
+          fi
+
+  python-tests:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch torchvision \
+            --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e ".[dev,deep]"
+
+      - name: Check dependencies
+        run: python -m pip check
+
+      - name: Run Python tests
+        run: python -m pytest tests/ -v
