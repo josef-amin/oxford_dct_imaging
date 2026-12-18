@@ -67,6 +67,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--samples-per-class", type=int, default=None,
                    help="Draws per class per epoch for balanced-quota. "
                    "If omitted, use the training pool size as the total number of draws and split them as evenly as possible across classes.")
+    p.add_argument("--sampler-alpha", type=float, default=0.5,
+                   help="Partial weighted sampling strength: 0 = natural, 1 = fully balanced")
     p.add_argument("--device", default="auto", help="auto, cuda, cuda:1, mps or cpu")
     p.add_argument("--workers", type=int, default=4, help="DataLoader worker processes")
     p.add_argument("--seed", type=int, default=0)
@@ -105,7 +107,7 @@ def main() -> None:
     y_valid = valid_df[target].map(index).to_numpy()
     print(f"Device {device} | {len(classes)} classes | train {len(train_df):,} | valid {len(valid_df):,}")
 
-    sampler = make_sampler(args.sampler, y_train, samples_per_class=args.samples_per_class)
+    sampler = make_sampler(args.sampler, y_train, samples_per_class=args.samples_per_class, alpha = args.sampler_alpha)
     pin = device.type == "cuda"
     train_loader = DataLoader(
         PlanktonImages(train_df["path"], y_train, build_transforms(args.img_size, train=True)),

@@ -22,7 +22,7 @@ import numpy as np
 from torch import nn
 
 LOSSES = ("ce", "weighted_ce", "focal", "logit_adjusted")
-SAMPLERS = ("none", "weighted-replacement", "balanced-quota")
+SAMPLERS = ("none", "weighted-replacement", "balanced-quota","partial-weighted")
 
 
 def class_counts(targets: np.ndarray, num_classes: int) -> np.ndarray:
@@ -143,7 +143,7 @@ class BalancedQuotaSampler:
         draws_per_epoch = (len(self.indices_by_class) * self.base_quota) + self.extra_slots
         return draws_per_epoch
 
-def make_sampler(name: str, targets: np.ndarray, *, samples_per_class: int | None = None):
+def make_sampler(name: str, targets: np.ndarray, *, samples_per_class: int | None = None, alpha: float =0.5):
     """Return a torch Sampler for the training DataLoader, or None for plain shuffling.
 
     Args:
@@ -162,6 +162,27 @@ def make_sampler(name: str, targets: np.ndarray, *, samples_per_class: int | Non
         counts = np.bincount(targets)
         sample_weights = 1.0 / counts[targets]
         return WeightedRandomSampler(sample_weights, num_samples=len(targets), replacement=True)
+
+    if name == "partial-weighted":
+        from torch.utils.data import WeightedRandomSampler
+
+        # Validate sampling strength
+        if not 0.0 <= alpha <= 1.0:
+            raise ValueError("alpha must be between 0 and 1")
+
+        # Count the number of images per class
+        counts = np.bincount(targets)
+
+        # Calculate partial inverse-frequency weights
+        sample_weights = 1.0 / (counts[targets] ** alpha)
+
+        # Preserve the number of training draws per epoch
+        return WeightedRandomSampler(
+            sample_weights,
+            num_samples=len(targets),
+            replacement=True,
+        )
+
 
     if name == "balanced-quota":
         if samples_per_class is not None and samples_per_class < 1:
